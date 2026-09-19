@@ -1,0 +1,125 @@
+version: "3.8"
+
+networks:
+  pen_test_internal:
+    driver: bridge
+  pen_test_public:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  qdrant_storage:
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: pen_test_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - pen_test_public
+      - pen_test_internal
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: pen_test_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_secure_pass_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-api_pen_test}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - pen_test_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:v1.11.0
+    container_name: pen_test_qdrant
+    restart: always
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    networks:
+      - pen_test_internal
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/localhost/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  mock_target:
+    build:
+      context: ./mock_target
+      dockerfile: Dockerfile
+    container_name: pen_test_mock_target
+    restart: always
+    networks:
+      - pen_test_internal
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: pen_test_backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      mock_target:
+        condition: service_started
+    command: >
+      sh -c "alembic upgrade head && 
+             uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      - ENVIRONMENT=production
+      - PORT=8000
+      - HOST=0.0.0.0
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres_secure_pass_2026}
+      - POSTGRES_SERVER=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-api_pen_test}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_MODEL_NAME=llama-3.1-8b-instant
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_EMBEDDING_MODEL=text-embedding-004
+      - EMBEDDING_DIMENSION=3072
+      - SYSTEM_API_KEY=${SYSTEM_API_KEY:-prod-system-key-xyz}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-prod-super-secret-pen-test-key-32bytes}
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - ALLOWED_TARGET_DOMAINS=["localhost", "127.0.0.1", "mock_target"]
+      - MAX_REQUESTS_PER_SECOND=5.0
+      - REQUEST_TIMEOUT_SECONDS=10.0
+    networks:
+      - pen_test_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_BASE_URL=https://localhost/api/v1
+        - NEXT_PUBLIC_WS_BASE_URL=wss://localhost/api/v1/ws
+        - NEXT_PUBLIC_SYSTEM_API_KEY=${SYSTEM_API_KEY:-prod-system-key-xyz}
+    container_name: pen_test_frontend
+    restart: always
+    depends_on:
+      - backend
+    networks:
+      - pen_test_internal

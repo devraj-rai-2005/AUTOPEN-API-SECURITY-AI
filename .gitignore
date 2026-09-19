@@ -1,0 +1,113 @@
+# Environment / secrets
+.env
+.env.*
+
+# TLS / certificates
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+downloads/
+.eggs/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.pyre/
+.ruff_cache/
+.pyright/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.autogen/
+.conda/
+
+# Logs / runtime
+*.log
+logs/
+runtime/
+tmp/
+temp/
+cache/
+*.pid
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+
+# Vector database / local storage
+qdrant_storage/
+storage/
+*.snapshot
+
+# PostgreSQL local data
+postgres_data/
+pgdata/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/.turbo/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.iml
+.history/
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Nginx generated local TLS material
+nginx/ssl/*.key
+nginx/ssl/*.crt
+nginx/ssl/*.pem
+
+# Local Docker overrides
+docker-compose.override.yml
+docker-compose.local.yml
+
+# Generated reports / artifacts
+benchmark_results/
+test_results/
+artifacts/
+reports/
+
+# Backup / temporary files
+*.bak
+*.backup
+*.local
+
+# IMPORTANT:
+# Alembic migration files are intentionally NOT ignored.
+# Commit alembic/versions/*.py to version-control database schema changes.
